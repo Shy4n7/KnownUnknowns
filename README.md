@@ -1,20 +1,33 @@
-<img width="1692" height="930" alt="ChatGPT Image Aug 20, 2026, 03_02_50 PM" src="https://github.com/user-attachments/assets/ea924a9d-83fc-4afe-81ca-a1d59bfd4ef4" />
+<img width="1692" height="930" alt="KnownUnknowns banner" src="https://github.com/user-attachments/assets/ea924a9d-83fc-4afe-81ca-a1d59bfd4ef4" />
 
 
 
 # KnownUnknowns
 
-**Model-agnostic uncertainty-aware house price prediction system**
+**House price API that returns a calibrated range with every estimate, using split conformal prediction.**
 
 KnownUnknowns wraps a trained regression model with conformal prediction so the API can return both a point estimate and a statistically calibrated uncertainty interval.
+
+![Dashboard showing an estimate with its 95% range](docs/dashboard.png)
+
+## Results
+
+Measured with the shipped config (`random_forest`, seed 42) on the 1,460-house Ames dataset:
+
+| Metric | Value |
+|---|---|
+| Split | 876 train / 292 calibration / 292 test |
+| Test RMSE | $33,120 |
+| Conformal margin (95% target) | plus or minus $66,245 |
+| Empirical coverage on the test set | 94.9% |
+
+The model only sees five features a buyer would know, so the range is wide. That is the point: the API says so instead of hiding it.
 
 ---
 
 ## The Problem: A Number Without a Margin is a Guess
 
-A model that predicts "$240,000" for a house gives you an answer, but not the whole answer. Two houses can receive similar estimates while having very different levels of uncertainty: one may look like thousands of homes in the training data, while another may combine unusual size, age, condition, and room counts.
-
-Standard accuracy metrics measure average performance across a test set. They do not explain how much to trust any individual prediction. For real estate and other decision-heavy systems, the uncertainty around a prediction matters as much as the prediction itself.
+A model that predicts "$240,000" for a house gives you an answer, but not the whole answer. Standard accuracy metrics measure average performance across a test set. They do not explain how much to trust any individual prediction. For real estate and other decision-heavy systems, the uncertainty around a prediction matters as much as the prediction itself.
 
 ---
 
@@ -92,7 +105,10 @@ KnownUnknowns/
 |   `-- streamlit_app.py  # UI for estimates and confidence intervals
 |
 |-- tests/
-|   `-- test_api.py       # API integration tests
+|   |-- test_api.py       # API integration tests
+|   `-- test_conformal.py # conformal wrapper unit tests
+|
+|-- .github/workflows/ci.yml  # trains the model, then runs the tests
 |
 |-- requirements.txt
 |-- Dockerfile
@@ -117,12 +133,12 @@ python -m ml.train
 
 This downloads the Ames Housing dataset, trains the model configured in `ml/config.json`, calibrates the conformal margin, and saves `ml/wrapper.pkl`.
 
-Sample output format:
+Output:
 
 ```text
 Train: 876 | Calibration: 292 | Test: 292
-Conformal margin q = $45,000  (covers 95% of outcomes)
-Test RMSE: $32,000 | Empirical coverage: 0.950 (target 0.95)
+Conformal margin q = $66,245  (covers 95% of outcomes)
+Test RMSE: $33,120 | Empirical coverage: 0.949 (target 0.95)
 ```
 
 The exact values may differ depending on model configuration and dependency versions.
@@ -173,7 +189,7 @@ Example response:
   "calibrated": true,
   "task_type": "regression",
   "features": ["GrLivArea", "BedroomAbvGr", "FullBath", "OverallQual", "YearBuilt"],
-  "margin": 45000.0,
+  "margin": 66245.23,
   "confidence_level": 0.95
 }
 ```
@@ -200,8 +216,8 @@ Response:
 
 ```json
 {
-  "prediction": 184250.0,
-  "prediction_usd": "$184,250"
+  "prediction": 180882.49,
+  "prediction_usd": "$180,882"
 }
 ```
 
@@ -227,19 +243,19 @@ Response:
 
 ```json
 {
-  "prediction": 184250.0,
-  "prediction_usd": "$184,250",
-  "lower_bound": 139250.0,
-  "upper_bound": 229250.0,
-  "lower_bound_usd": "$139,250",
-  "upper_bound_usd": "$229,250",
-  "interval_width": 90000.0,
-  "margin": 45000.0,
+  "prediction": 180882.49,
+  "prediction_usd": "$180,882",
+  "lower_bound": 114637.26,
+  "upper_bound": 247127.72,
+  "lower_bound_usd": "$114,637",
+  "upper_bound_usd": "$247,128",
+  "interval_width": 132490.4563,
+  "margin": 66245.2282,
   "confidence_level": 0.95
 }
 ```
 
-The interval is calibrated from held-out data. A narrower interval means the model has lower calibrated error around similar examples; a wider interval means the point estimate should be treated with more caution.
+The margin is fixed at calibration time, so every house gets the same interval width. Coverage holds on average across houses, not separately for each type of house.
 
 ---
 
@@ -304,6 +320,28 @@ The API tests expect a trained `ml/wrapper.pkl` to exist.
 python -m ml.train
 pytest tests/ -v
 ```
+
+---
+
+## Tech Stack
+
+Python 3.11, scikit-learn, FastAPI, Pydantic, Streamlit, pytest, Docker, GitHub Actions.
+
+## Limitations
+
+- **Same width for every house.** Split conformal with absolute residuals gives one margin. A cheap house and an expensive one both get plus or minus $66,245. Normalized scores or conformalized quantile regression would adapt the width.
+- **Marginal coverage only.** The 95% holds on average, assuming new houses look like the calibration data (Ames, Iowa, 2006 to 2010).
+
+## What I Learned
+
+- The guarantee comes from the calibration split, not from the model. Any scikit-learn regressor can be swapped in and the coverage target still holds.
+- The finite-sample correction, `ceil((n + 1)(1 - alpha)) / n`, matters with only 292 calibration points.
+- Good coverage does not mean useful intervals. Width has to be reported next to coverage.
+- Keeping the scaler inside the saved wrapper stops training and serving from preprocessing inputs differently.
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
