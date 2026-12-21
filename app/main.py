@@ -84,9 +84,9 @@ def predict_with_uncertainty(request: PredictRequest):
     The [lower_bound, upper_bound] interval is guaranteed to contain the true
     house value with probability >= confidence_level (default 95%).
 
-    A narrow interval means the model is confident about this neighbourhood's
-    price. A wide interval means the features are unusual or under-represented
-    in the training data — treat the point estimate with more caution.
+    The margin is fixed at calibration time, so every house gets the same
+    interval width. Coverage holds on average across houses, not separately
+    for each type of house.
     """
     try:
         return run_predict_with_uncertainty(request.features)

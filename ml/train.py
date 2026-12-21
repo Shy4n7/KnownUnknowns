@@ -20,7 +20,6 @@ from ml.wrapper import UncertaintyWrapper
 
 ML_DIR = Path(__file__).parent
 CONFIG_PATH = ML_DIR / "config.json"
-SCALER_PATH = ML_DIR / "scaler.pkl"
 
 # The 5 features a house buyer naturally knows
 FEATURE_NAMES = ["GrLivArea", "BedroomAbvGr", "FullBath", "OverallQual", "YearBuilt"]

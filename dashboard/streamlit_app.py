@@ -63,16 +63,16 @@ def render_uncertainty(data: dict):
     pct_width = (width / pred) * 100 if pred > 0 else 100
     if pct_width < 25:
         color = "#22c55e"
-        badge = "High confidence"
-        desc  = "The model has seen many homes like this one."
+        badge = "Narrow range for this price"
+        desc  = "The error margin is small compared with the estimate."
     elif pct_width < 50:
         color = "#f59e0b"
-        badge = "Moderate confidence"
-        desc  = "Some uncertainty — homes like this vary quite a bit."
+        badge = "Moderate range for this price"
+        desc  = "The error margin is a noticeable share of the estimate."
     else:
         color = "#ef4444"
-        badge = "Lower confidence"
-        desc  = "Unusual combination — the real price could differ significantly."
+        badge = "Wide range for this price"
+        desc  = "The error margin is large compared with the estimate."
 
     # ── Price headline ────────────────────────────────────────────────
     st.markdown(
@@ -161,8 +161,8 @@ def render_uncertainty(data: dict):
             <div style="font-weight:700; color:#222; margin-bottom:4px;">{badge}</div>
             <div style="font-size:0.88em; color:#666;">
                 {desc}<br>
-                95 out of 100 similar homes sold somewhere between
-                <b>{data["lower_bound_usd"]}</b> and <b>{data["upper_bound_usd"]}</b>.
+                Ranges built this way contain the sale price for about
+                {conf:.0f} out of 100 homes. The margin is the same for every house.
             </div>
         </div>
         """,
